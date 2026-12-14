@@ -5,6 +5,7 @@ import java.util.*;
 
 import com.ridehailing.model.common.Money;
 import com.ridehailing.model.discount.Coupon;
+import com.ridehailing.model.user.Customer;
 
 public class CouponService {
 
@@ -25,11 +26,11 @@ public class CouponService {
 
     public Coupon getCoupon(String code) {
 
-        if (code == null) {
+        if (code == null || code.isBlank()) {
             return null;
         }
 
-        return coupons.get(code.toUpperCase());
+        return coupons.get(code.trim().toUpperCase());
     }
 
     public Money applyCoupon(
@@ -43,7 +44,45 @@ public class CouponService {
                     "Invalid coupon code");
         }
 
-        return coupon.calculateDiscount(fare);
+        Money discount = coupon.calculateDiscount(fare);
+
+        if (discount.isZero()) {
+            throw new IllegalStateException(
+                    "Coupon is expired, disabled or not applicable");
+        }
+
+        return discount;
+    }
+
+    public Money applyCoupon(
+            Customer customer,
+            String code,
+            Money fare) {
+
+        Objects.requireNonNull(customer);
+
+        Coupon coupon = getCoupon(code);
+
+        if (coupon == null) {
+            throw new IllegalArgumentException(
+                    "Invalid coupon code");
+        }
+
+        if (customer.hasUsedCoupon(coupon.getCode())) {
+            throw new IllegalStateException(
+                    "Customer has already used this coupon");
+        }
+
+        Money discount = coupon.calculateDiscount(fare);
+
+        if (discount.isZero()) {
+            throw new IllegalStateException(
+                    "Coupon is not applicable");
+        }
+
+        customer.useCoupon(coupon.getCode());
+
+        return discount;
     }
 
     public Collection<Coupon> getAllCoupons() {

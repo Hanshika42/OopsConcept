@@ -30,7 +30,8 @@ public class Coupon {
                     "Coupon code cannot be empty");
         }
 
-        this.code = code.toUpperCase();
+        this.code = code.trim().toUpperCase();
+
         this.discountType =
                 Objects.requireNonNull(discountType);
         this.discountValue =
@@ -47,10 +48,15 @@ public class Coupon {
                     "Discount must be positive");
         }
 
+        if (maximumDiscount.isZero()) {
+            throw new IllegalArgumentException(
+                    "Maximum discount must be positive");
+        }
+
         if (discountType == DiscountType.PERCENTAGE
                 && discountValue.isGreaterThan(Money.of(100))) {
             throw new IllegalArgumentException(
-                    "Percentage discount cannot exceed 100");
+                    "Percentage cannot exceed 100");
         }
 
         this.status = CouponStatus.ACTIVE;
@@ -86,12 +92,16 @@ public class Coupon {
 
     public boolean isValid(Money fare) {
 
+        Objects.requireNonNull(fare);
+
         return status == CouponStatus.ACTIVE
                 && LocalDateTime.now().isBefore(expiryTime)
                 && !fare.isLessThan(minimumFare);
     }
 
     public Money calculateDiscount(Money fare) {
+
+        Objects.requireNonNull(fare);
 
         if (!isValid(fare)) {
             return Money.ZERO;
@@ -102,8 +112,8 @@ public class Coupon {
         if (discountType == DiscountType.FLAT) {
             discount = discountValue;
         } else {
-            discount = fare.percent(
-                    discountValue.getAmount().intValue());
+            discount = fare.times(
+                    discountValue.getAmount().doubleValue() / 100.0);
         }
 
         return discount.min(maximumDiscount).min(fare);
